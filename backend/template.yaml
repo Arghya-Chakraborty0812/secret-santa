@@ -1,0 +1,90 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Secret Santa, Sorted - Cognito + HTTP API + Lambda + DynamoDB
+
+Parameters:
+  FrontendOrigin:
+    Type: String
+    Default: "http://localhost:5173"
+    Description: Browser origin allowed by CORS (use your Amplify URL after hosting)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy: { MinimumLength: 8 }
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref FrontendOrigin]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, PUT, OPTIONS]
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience: [!Ref UserPoolClient]   # the ID token's `aud` is the client id
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: api.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Table
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Table }
+      Events:
+        CreateGroup:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /groups } }
+        ListGroups:   { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: GET,  Path: /groups } }
+        GetGroup:     { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: GET,  Path: "/groups/{id}" } }
+        Join:         { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/groups/{id}/join" } }
+        Forbid:       { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/groups/{id}/forbid" } }
+        Unforbid:     { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/groups/{id}/unforbid" } }
+        Draw:         { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/groups/{id}/draw" } }
+        Me:           { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: GET,  Path: "/groups/{id}/me" } }
+        Ack:          { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/groups/{id}/me/ack" } }
+        PutWishlist:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: PUT,  Path: "/groups/{id}/wishlist" } }
+        GetWishlist:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: GET,  Path: "/groups/{id}/wishlist/{ownerId}" } }
+        Dropout:      { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/groups/{id}/dropout" } }
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
