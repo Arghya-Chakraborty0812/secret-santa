@@ -1,5 +1,6 @@
 """Single Lambda behind an API Gateway HTTP API. Routes are matched on routeKey."""
 import json
+import re
 import secrets
 
 from core import santa
@@ -306,8 +307,29 @@ ROUTES = {
 }
 
 
-def handler(event, context=None):
+_COMPILED = []
+for _key, _fn in ROUTES.items():
+    _method, _path = _key.split(" ", 1)
+    _COMPILED.append((_method, re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", _path) + "/?$"), _fn))
+
+
+def _resolve(event):
+    """Works with 12 explicit routes (routeKey) or one catch-all route (ANY /{proxy+})."""
     fn = ROUTES.get(event.get("routeKey"))
+    if fn:
+        return fn
+    method = event.get("requestContext", {}).get("http", {}).get("method")
+    path = event.get("rawPath", "")
+    for m, rx, fn in _COMPILED:
+        match = rx.match(path) if m == method else None
+        if match:
+            event["pathParameters"] = match.groupdict()
+            return fn
+    return None
+
+
+def handler(event, context=None):
+    fn = _resolve(event)
     if not fn:
         return respond({"error": "Not found"}, 404)
     try:

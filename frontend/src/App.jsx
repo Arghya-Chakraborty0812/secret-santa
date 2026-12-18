@@ -9,7 +9,7 @@ export default function App({ signOut }) {
         <Link to="/" className="brand">Secret Santa, Sorted</Link>
         <button className="ghost" onClick={signOut}>Sign out</button>
       </header>
-      <main>
+      <main className="auth-page">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/g/:id" element={<Group />} />

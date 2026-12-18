@@ -19,7 +19,11 @@ Amplify.configure({
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>
-      <Authenticator>{({ signOut }) => <App signOut={signOut} />}</Authenticator>
-    </BrowserRouter>
+      <div className="auth-screen">
+        <Authenticator>
+          {({ signOut }) => <App signOut={signOut} />}
+        </Authenticator>
+      </div>
+  </BrowserRouter>
   </React.StrictMode>
 );
