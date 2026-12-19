@@ -5,3 +5,7 @@ dist/
 __pycache__/
 .pytest_cache/
 samconfig.toml
+
+venv/
+.DS_Store
+*.zip
