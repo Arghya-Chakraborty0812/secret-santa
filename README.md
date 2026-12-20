@@ -1,5 +1,13 @@
 # Secret Santa, Sorted
 
+## Architecture
+
+The application uses AWS serverless architecture with secure authentication, API authorization, and persistent data storage.
+
+![AWS Architecture](docs/aws-architecture.png)
+
+**Architecture source:** [View editable Draw.io diagram](docs/AWS.drawio)
+
 Gift exchange for friends in different cities: budget, private wishlists, forbidden pairs,
 and late dropouts handled without a full redraw.
 
