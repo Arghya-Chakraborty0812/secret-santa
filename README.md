@@ -4,7 +4,7 @@
 
 The application uses AWS serverless architecture with secure authentication, API authorization, and persistent data storage.
 
-![AWS Architecture](docs/aws-architecture.png)
+![AWS Architecture](docs/AWS.drawio.png)
 
 **Architecture source:** [View editable Draw.io diagram](docs/AWS.drawio)
 
